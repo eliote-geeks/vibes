@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.working
+    container_name: vibestore_app_local
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file:
+      - .env.production
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+      - APP_URL=http://localhost
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_CONNECTION=pgsql
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    volumes:
+      - ./storage:/var/www/html/storage
+      - ./public/music:/var/www/html/public/music
+      - ./public/video:/var/www/html/public/video
+      - ./public/images:/var/www/html/public/images
+    ports:
+      - "8000:80"
+    depends_on:
+      - db
+      - redis
+    networks:
+      - vibestore-network
+
+  db:
+    image: postgres:15-alpine
+    container_name: vibestore_db_local
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${DB_DATABASE}
+      - POSTGRES_USER=${DB_USERNAME}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - postgres_data_local:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - vibestore-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: vibestore_redis_local
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data_local:/data
+    ports:
+      - "6380:6379"
+    networks:
+      - vibestore-network
+
+volumes:
+  postgres_data_local:
+    driver: local
+  redis_data_local:
+    driver: local
+
+networks:
+  vibestore-network:
+    driver: bridge
