@@ -7,10 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Clip extends Model
 {
     use HasFactory;
+    private const FALLBACK_THUMBNAIL = '/images/vibestore-logo.png?v=2';
 
     protected $fillable = [
         'title',
@@ -39,6 +41,11 @@ class Clip extends Model
         'likes' => 'integer',
         'comments_count' => 'integer',
         'shares' => 'integer',
+    ];
+
+    protected $appends = [
+        'video_url',
+        'thumbnail_url',
     ];
 
     /**
@@ -140,7 +147,7 @@ class Clip extends Model
      */
     public function getVideoUrlAttribute()
     {
-        return $this->video_path ? Storage::url($this->video_path) : null;
+        return $this->resolveMediaUrl($this->video_path);
     }
 
     /**
@@ -148,7 +155,34 @@ class Clip extends Model
      */
     public function getThumbnailUrlAttribute()
     {
-        return $this->thumbnail_path ? Storage::url($this->thumbnail_path) : null;
+        return $this->resolveMediaUrl($this->thumbnail_path, self::FALLBACK_THUMBNAIL);
+    }
+
+    private function resolveMediaUrl(?string $path, ?string $fallback = null): ?string
+    {
+        if (!$path) {
+            return $fallback;
+        }
+
+        if (Str::startsWith($path, ['http://', 'https://'])) {
+            $host = parse_url($path, PHP_URL_HOST);
+            if ($fallback && is_string($host) && str_ends_with($host, 'scdn.co')) {
+                return $fallback;
+            }
+            return $path;
+        }
+
+        $normalizedPath = ltrim($path, '/');
+
+        if (Str::startsWith($normalizedPath, 'storage/')) {
+            $normalizedPath = ltrim(Str::after($normalizedPath, 'storage/'), '/');
+        }
+
+        if (!Storage::disk('public')->exists($normalizedPath)) {
+            return $fallback;
+        }
+
+        return asset('storage/' . $normalizedPath);
     }
 
     /**

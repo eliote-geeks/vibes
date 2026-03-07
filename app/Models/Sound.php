@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class Sound extends Model
 {
@@ -130,7 +131,8 @@ class Sound extends Model
      */
     public function likes()
     {
-        return $this->morphMany(Like::class, 'likeable');
+        return $this->belongsToMany(User::class, 'sound_likes', 'sound_id', 'user_id')
+            ->withTimestamps();
     }
 
     /**
@@ -194,7 +196,7 @@ class Sound extends Model
      */
     public function getFileUrlAttribute()
     {
-        return asset('storage/' . $this->file_path);
+        return $this->resolveMediaUrl($this->file_path);
     }
 
     /**
@@ -202,12 +204,36 @@ class Sound extends Model
      */
     public function getCoverImageUrlAttribute()
     {
-        if ($this->cover_image) {
-            return asset('storage/' . $this->cover_image);
+        return $this->resolveMediaUrl(
+            $this->cover_image,
+            asset('images/vibestore-logo.png?v=2')
+        );
+    }
+
+    /**
+     * Résout une URL média locale ou distante
+     */
+    private function resolveMediaUrl(?string $path, ?string $fallback = null): ?string
+    {
+        if (!$path) {
+            return $fallback;
         }
 
-        // Image par défaut basée sur la catégorie
-        return "https://ui-avatars.com/api/?name=" . urlencode($this->title) . "&color=7F9CF5&background=EBF4FF&size=300";
+        if (Str::startsWith($path, ['http://', 'https://'])) {
+            $host = parse_url($path, PHP_URL_HOST);
+            if ($fallback && is_string($host) && str_ends_with($host, 'scdn.co')) {
+                return $fallback;
+            }
+            return $path;
+        }
+
+        $normalizedPath = ltrim($path, '/');
+
+        if (!Storage::disk('public')->exists($normalizedPath)) {
+            return $fallback;
+        }
+
+        return asset('storage/' . $normalizedPath);
     }
 
     /**

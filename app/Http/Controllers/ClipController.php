@@ -72,6 +72,8 @@ class ClipController extends Controller
         $clips->getCollection()->transform(function ($clip) {
             $clip->reward_type = $clip->reward_type;
             $clip->formatted_views = $clip->formatted_views;
+            $clip->thumbnail_path = $clip->thumbnail_url ?: $clip->thumbnail_path;
+            $clip->video_path = $clip->video_url ?: $clip->video_path;
 
             // Vérifier si l'utilisateur connecté a liké ce clip
             if (Auth::check()) {
@@ -98,9 +100,15 @@ class ClipController extends Controller
 
         // Incrémenter les vues
         $clip->incrementViews();
+        $clip->thumbnail_path = $clip->thumbnail_url ?: $clip->thumbnail_path;
+        $clip->video_path = $clip->video_url ?: $clip->video_path;
 
         // Obtenir les clips similaires
-        $similarClips = $clip->getSimilarClips();
+        $similarClips = $clip->getSimilarClips()->map(function ($similarClip) {
+            $similarClip->thumbnail_path = $similarClip->thumbnail_url ?: $similarClip->thumbnail_path;
+            $similarClip->video_path = $similarClip->video_url ?: $similarClip->video_path;
+            return $similarClip;
+        });
 
         // Vérifier les statuts pour l'utilisateur connecté
         $isLiked = false;
